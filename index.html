@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Christmas Crossword 🎄</title>
+<style>
+  :root {
+    --red: #c1121f; --dark-red: #780000; --green: #1b4332; --gold: #ffb703;
+    --cream: #fff8e7; --bg: #0f291e; --card: #fdfbf7; --text: #1b262c;
+    --cell-bg: #ffffff; --cell-active: #ffd166; --cell-word: #fff3b0;
+    --cell-ok: #c8e6c9; --cell-err: #ffcdd2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1b4d38, var(--bg));
+    color: var(--text); height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
+  }
+  header {
+    background: var(--dark-red); color: #fff; padding: 6px 12px; display: flex;
+    justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.35); flex-shrink: 0;
+  }
+  header h1 { margin: 0; font-size: 1.15rem; }
+
+  #clue-banner {
+    background: var(--cream); color: #4a0404; padding: 8px 12px; font-size: 1.05rem; font-weight: 800;
+    min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 3px solid var(--gold); flex-shrink: 0; transition: all 0.15s ease;
+  }
+  #clue-text { flex: 1; line-height: 1.25; }
+  #dir-badge {
+    background: var(--dark-red); color: #fff; padding: 4px 8px;
+    border-radius: 6px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+  }
+
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 6px; gap: 6px; }
+
+  #grid-wrap {
+    flex: 1.45; display: flex; align-items: center; justify-content: center;
+    min-height: 0; width: 100%;
+  }
+  #grid {
+    display: grid; background: #143627; padding: 4px; border-radius: 10px; border: 2px solid var(--gold);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45); aspect-ratio: 1 / 1;
+    height: 100%; max-height: 100%; max-width: 100%; width: auto;
+  }
+  .cell {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; text-transform: uppercase; border-radius: 4px; margin: 1px;
+  }
+  .cell.active-cell { background: var(--cell-bg); box-shadow: inset 0 0 0 1px #b0bec5; cursor: pointer; }
+  .cell.in-word { background: var(--cell-word); }
+  .cell.selected { background: var(--cell-active); box-shadow: inset 0 0 0 2.5px var(--red); }
+  .cell.correct { background: var(--cell-ok) !important; color: #1b5e20; }
+  .cell.wrong { background: var(--cell-err) !important; color: #b71c1c; }
+  .cell-num { position: absolute; top: 1px; left: 3px; font-size: 0.62rem; font-weight: 800; color: #37474f; }
+  .cell-letter { font-size: clamp(1.15rem, 5vw, 1.85rem); }
+
+  #side-panel { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .btn {
+    border: none; border-radius: 8px; padding: 9px 6px; font-size: 0.88rem; font-weight: 700;
+    color: #fff; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.25);
+  }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+  .btn-reset { background: #546e7a; }
+  .btn-check { background: #2d6a4f; }
+  .btn-new { background: var(--red); }
+
+  #clues-box {
+    display: none; background: var(--card); border-radius: 8px; padding: 8px;
+    overflow-y: auto; flex: 1; font-size: 0.88rem; border: 1px solid #f4d58d;
+  }
+  #clues-box h3 { margin: 4px 0 6px; font-size: 0.92rem; color: var(--dark-red); border-bottom: 1px solid #faedcd; }
+  .clue-item {
+    padding: 5px 7px; border-radius: 6px; cursor: pointer; margin-bottom: 3px;
+    color: #333; transition: all 0.15s ease; border-left: 3px solid transparent;
+  }
+  .clue-item.active-clue {
+    background: #ffe599;
+    color: #4a0404;
+    font-weight: 800;
+    font-size: 1.05rem;
+    border-left: 4px solid var(--red);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+  }
+
+  #keyboard { display: flex; flex-direction: column; gap: 4px; background: #143627; padding: 5px; border-radius: 10px; }
+  .kb-row { display: flex; justify-content: center; gap: 4px; }
+  .key {
+    flex: 1; max-width: 44px; height: 40px; background: #fff; border: none; border-radius: 6px;
+    font-size: 1.05rem; font-weight: 700; color: var(--text); box-shadow: 0 2px 0 #90a4ae; cursor: pointer;
+  }
+  .key:active { transform: translateY(2px); box-shadow: none; background: var(--gold); }
+  .key.wide { max-width: 66px; background: #cfd8dc; font-size: 0.92rem; }
+
+  @media (orientation: landscape) {
+    main { flex-direction: row; padding: 8px 12px; gap: 12px; }
+    #grid-wrap { flex: 1.25; height: 100%; }
+    .cell-letter { font-size: clamp(1.1rem, 4.2vh, 1.8rem); }
+    #side-panel { flex: 1; height: 100%; justify-content: space-between; overflow: hidden; }
+    #clues-box { display: block; }
+    .key { height: 33px; font-size: 0.95rem; }
+  }
+
+  #win-modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none;
+    align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .modal-card {
+    background: var(--card); border: 4px solid var(--gold); border-radius: 16px;
+    padding: 24px; text-align: center; max-width: 360px; width: 100%;
+  }
+  .modal-card h2 { color: var(--red); margin: 0 0 10px; font-size: 1.6rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎄 Christmas Crossword 🎅</h1>
+  <span style="font-size:0.85rem; opacity:0.9;">Holiday Edition</span>
+</header>
+
+<div id="clue-banner">
+  <span id="clue-text">Tap a square to start!</span>
+  <span id="dir-badge">ACROSS</span>
+</div>
+
+<main>
+  <div id="grid-wrap"><div id="grid"></div></div>
+  <div id="side-panel">
+    <div class="actions">
+      <button class="btn btn-reset" onclick="resetGrid()">🔄 Clear</button>
+      <button class="btn btn-check" onclick="checkGrid()">✅ Check</button>
+      <button class="btn btn-new" onclick="newGame()">✨ New Game</button>
+    </div>
+    <div id="clues-box">
+      <h3>➡️ Across</h3><div id="clues-h"></div>
+      <h3>⬇️ Down</h3><div id="clues-v"></div>
+    </div>
+    <div id="keyboard">
+      <div class="kb-row">
+        <button class="key" data-k="Q">Q</button><button class="key" data-k="W">W</button>
+        <button class="key" data-k="E">E</button><button class="key" data-k="R">R</button>
+        <button class="key" data-k="T">T</button><button class="key" data-k="Y">Y</button>
+        <button class="key" data-k="U">U</button><button class="key" data-k="I">I</button>
+        <button class="key" data-k="O">O</button><button class="key" data-k="P">P</button>
+      </div>
+      <div class="kb-row">
+        <button class="key" data-k="A">A</button><button class="key" data-k="S">S</button>
+        <button class="key" data-k="D">D</button><button class="key" data-k="F">F</button>
+        <button class="key" data-k="G">G</button><button class="key" data-k="H">H</button>
+        <button class="key" data-k="J">J</button><button class="key" data-k="K">K</button>
+        <button class="key" data-k="L">L</button>
+      </div>
+      <div class="kb-row">
+        <button class="key wide" data-k="DIR">🔄 Dir</button>
+        <button class="key" data-k="Z">Z</button><button class="key" data-k="X">X</button>
+        <button class="key" data-k="C">C</button><button class="key" data-k="V">V</button>
+        <button class="key" data-k="B">B</button><button class="key" data-k="N">N</button>
+        <button class="key" data-k="M">M</button>
+        <button class="key wide" data-k="DEL">⌫</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="win-modal">
+  <div class="modal-card">
+    <h2>🎅 Merry Christmas! 🎁</h2>
+    <p>Congratulations! You solved the entire Christmas crossword!</p>
+    <button class="btn btn-new" style="width:100%;padding:14px;font-size:1.1rem;" onclick="closeWinAndNew()">✨ Play Again</button>
+  </div>
+</div>
+
+<script>
+const DICTIONARY = new Array(
+  { w: "SANTA", c: "Jolly man in red who brings gifts" },
+  { w: "REINDEER", c: "Animal that pulls Santa's sleigh" },
+  { w: "SLEIGH", c: "Santa's flying vehicle" },
+  { w: "TREE", c: "Evergreen decorated with lights and ornaments" },
+  { w: "STAR", c: "Bright decoration placed on top of the tree" },
+  { w: "PRESENTS", c: "Wrapped boxes placed under the tree" },
+  { w: "SNOWMAN", c: "Frosty figure made of snowballs and a carrot" },
+  { w: "CHIMNEY", c: "Where Santa climbs down to enter the house" },
+  { w: "ELVES", c: "Santa's little helpers who make toys" },
+  { w: "STOCKING", c: "Hung by the fireplace to be filled with treats" },
+  { w: "WREATH", c: "Circular evergreen decoration hung on the door" },
+  { w: "CAROLS", c: "Traditional festive songs sung at Christmas" },
+  { w: "CANDLE", c: "Wax stick with a wick that lights the table" },
+  { w: "BELLS", c: "Jingle all the way in a famous holiday song" },
+  { w: "RUDOLPH", c: "Famous reindeer with a shiny red nose" },
+  { w: "GINGER", c: "Spice used to bake festive cookies and houses" },
+  { w: "HOLLY", c: "Prickly green plant with bright red berries" },
+  { w: "ANGEL", c: "Winged heavenly figure in the nativity scene" },
+  { w: "NORTH", c: "Direction of the Pole where Santa's workshop is" },
+  { w: "WINTER", c: "Coldest season of the year" },
+  { w: "SNOW", c: "White flakes falling from the sky" },
+  { w: "RIBBON", c: "Decorative band tied into a bow on gifts" },
+  { w: "FEAST", c: "Large celebratory meal shared with family" },
+  { w: "FROST", c: "Thin layer of ice crystals on cold mornings" },
+  { w: "DECEMBER", c: "Twelfth and final month of the year" }
+);
+
+const SIZE = 9;
+let gridData = new Array();
+let placedWords = new Array();
+let selected = { r: 0, c: 0, dir: 'H' };
+function generateCrossword() {
+  let bestBoard = null, bestWords = new Array();
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const pool = DICTIONARY.slice().sort(() => Math.random() - 0.5);
+    const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    const words = new Array();
+    const first = pool.find(item => item.w.length <= SIZE - 1);
+    if (!first) continue;
+    const startR = Math.floor(SIZE / 2), startC = Math.floor((SIZE - first.w.length) / 2);
+    placeWordOnBoard(board, first.w, startR, startC, 'H');
+    words.push({ word: first.w, clue: first.c, r: startR, c: startC, dir: 'H' });
+    let added = true;
+    while (added && words.length < 9) {
+      added = false;
+      for (let i = 0; i < pool.length; i++) {
+        const cand = pool[i];
+        if (words.some(w => w.word === cand.w)) continue;
+        const pl = findValidPlacement(board, cand.w);
+        if (pl) {
+          placeWordOnBoard(board, cand.w, pl.r, pl.c, pl.dir);
+          words.push({ word: cand.w, clue: cand.c, r: pl.r, c: pl.c, dir: pl.dir });
+          added = true; break;
+        }
+      }
+    }
+    if (words.length > bestWords.length) { bestBoard = board; bestWords = words; }
+    if (bestWords.length >= 8) break;
+  }
+  return { board: bestBoard, words: bestWords };
+}
+
+function placeWordOnBoard(board, word, r, c, dir) {
+  for (let i = 0; i < word.length; i++) {
+    board[dir === 'H' ? r : r + i][dir === 'H' ? c + i : c] = word[i];
+  }
+}
+
+function findValidPlacement(board, word) {
+  const candidates = new Array();
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (!board[r][c]) continue;
+      for (let i = 0; i < word.length; i++) {
+        if (word[i] === board[r][c]) {
+          if (canPlace(board, word, r, c - i, 'H')) candidates.push({ r, c: c - i, dir: 'H' });
+          if (canPlace(board, word, r - i, c, 'V')) candidates.push({ r: r - i, c, dir: 'V' });
+        }
+      }
+    }
+  }
+  return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+}
+
+function canPlace(board, word, r, c, dir) {
+  if (r < 0 || c < 0) return false;
+  if (dir === 'H' && c + word.length > SIZE) return false;
+  if (dir === 'V' && r + word.length > SIZE) return false;
+  const bR = dir === 'H' ? r : r - 1, bC = dir === 'H' ? c - 1 : c;
+  if (bR >= 0 && bC >= 0 && board[bR][bC] !== null) return false;
+  const aR = dir === 'H' ? r : r + word.length, aC = dir === 'H' ? c + word.length : c;
+  if (aR < SIZE && aC < SIZE && board[aR][aC] !== null) return false;
+  let hits = 0;
+  for (let i = 0; i < word.length; i++) {
+    const rr = dir === 'H' ? r : r + i, cc = dir === 'H' ? c + i : c;
+    const ex = board[rr][cc];
+    if (ex !== null) {
+      if (ex !== word[i]) return false;
+      hits++;
+    } else if (dir === 'H') {
+      if ((rr > 0 && board[rr - 1][cc] !== null) || (rr < SIZE - 1 && board[rr + 1][cc] !== null)) return false;
+    } else {
+      if ((cc > 0 && board[rr][cc - 1] !== null) || (cc < SIZE - 1 && board[rr][cc + 1] !== null)) return false;
+    }
+  }
+  return hits > 0;
+}
+
+function newGame() {
+  const res = generateCrossword();
+  gridData = Array.from({ length: SIZE }, (v1, r) => Array.from({ length: SIZE }, (v2, c) => ({
+    char: res.board[r][c], user: '', num: null, active: res.board[r][c] !== null, wordIds: new Array()
+  })));
+  res.words.sort((a, b) => (a.r - b.r) || (a.c - b.c));
+  let numCounter = 1;
+  const coordToNum = {};
+  res.words.forEach((w, idx) => {
+    w.id = idx;
+    const key = w.r + ',' + w.c;
+    if (!coordToNum[key]) {
+      coordToNum[key] = numCounter++;
+      gridData[w.r][w.c].num = coordToNum[key];
+    }
+    w.num = coordToNum[key];
+    for (let i = 0; i < w.word.length; i++) {
+      gridData[w.dir === 'H' ? w.r : w.r + i][w.dir === 'H' ? w.c + i : w.c].wordIds.push(w.id);
+    }
+  });
+  placedWords = res.words;
+  buildGridDOM();
+  buildCluesDOM();
+  if (placedWords.length > 0) selectCell(placedWords[0].r, placedWords[0].c, placedWords[0].dir, false);
+}
+
+function buildGridDOM() {
+  const gridEl = document.getElementById('grid');
+  gridEl.style.gridTemplateColumns = 'repeat(' + SIZE + ', 1fr)';
+  gridEl.style.gridTemplateRows = 'repeat(' + SIZE + ', 1fr)';
+  gridEl.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (gridData[r][c].active ? ' active-cell' : '');
+      cell.id = 'c-' + r + '-' + c;
+      if (gridData[r][c].active) {
+        if (gridData[r][c].num) {
+          const ns = document.createElement('span');
+          ns.className = 'cell-num'; ns.textContent = gridData[r][c].num;
+          cell.appendChild(ns);
+        }
+        const ls = document.createElement('span');
+        ls.className = 'cell-letter';
+        cell.appendChild(ls);
+        cell.onclick = () => handleCellClick(r, c);
+      }
+      gridEl.appendChild(cell);
+    }
+  }
+}
+
+function buildCluesDOM() {
+  const hBox = document.getElementById('clues-h'), vBox = document.getElementById('clues-v');
+  hBox.innerHTML = ''; vBox.innerHTML = '';
+  placedWords.forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'clue-item'; div.id = 'clue-item-' + w.id;
+    div.textContent = w.num + '. ' + w.clue;
+    div.onclick = () => selectCell(w.r, w.c, w.dir, false);
+    (w.dir === 'H' ? hBox : vBox).appendChild(div);
+  });
+}
+
+function handleCellClick(r, c) {
+  if (selected.r === r && selected.c === c) {
+    const cw = gridData[r][c].wordIds.map(id => placedWords[id]);
+    if (cw.some(w => w.dir === 'H') && cw.some(w => w.dir === 'V')) {
+      selectCell(r, c, selected.dir === 'H' ? 'V' : 'H', false);
+      return;
+    }
+  }
+  selectCell(r, c, selected.dir, true);
+}
+
+function selectCell(r, c, preferDir, autoSwitch) {
+  const cell = gridData[r][c];
+  if (!cell || !cell.active) return;
+  const cw = cell.wordIds.map(id => placedWords[id]);
+  let aw = cw.find(w => w.dir === preferDir);
+  if (!aw && autoSwitch) aw = cw[0];
+  const fDir = aw ? aw.dir : preferDir;
+  selected = { r, c, dir: fDir };
+  document.querySelectorAll('.cell').forEach(el => el.classList.remove('selected', 'in-word'));
+  document.querySelectorAll('.clue-item').forEach(el => el.classList.remove('active-clue'));
+  if (aw) {
+    for (let i = 0; i < aw.word.length; i++) {
+      const rr = aw.dir === 'H' ? aw.r : aw.r + i, cc = aw.dir === 'H' ? aw.c + i : aw.c;
+      document.getElementById('c-' + rr + '-' + cc).classList.add('in-word');
+    }
+    const bannerText = document.getElementById('clue-text');
+    bannerText.textContent = aw.num + '. ' + aw.clue;
+    const ce = document.getElementById('clue-item-' + aw.id);
+    if (ce) { ce.classList.add('active-clue'); ce.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.getElementById('c-' + r + '-' + c).classList.add('selected');
+  document.getElementById('dir-badge').textContent = fDir === 'H' ? 'ACROSS ➡️' : 'DOWN ⬇️';
+}
+
+function inputLetter(letter) {
+  const { r, c, dir } = selected;
+  const cell = gridData[r][c];
+  if (!cell || !cell.active) return;
+  cell.user = letter;
+  const dc = document.getElementById('c-' + r + '-' + c);
+  dc.classList.remove('correct', 'wrong');
+  dc.querySelector('.cell-letter').textContent = letter;
+  const nr = dir === 'H' ? r : r + 1, nc = dir === 'H' ? c + 1 : c;
+  if (nr < SIZE && nc < SIZE && gridData[nr][nc].active) selectCell(nr, nc, dir, false);
+}
+
+function deleteLetter() {
+  const { r, c, dir } = selected;
+  const cell = gridData[r][c];
+  if (!cell || !cell.active) return;
+  const dc = document.getElementById('c-' + r + '-' + c);
+  dc.classList.remove('correct', 'wrong');
+  if (cell.user !== '') {
+    cell.user = ''; dc.querySelector('.cell-letter').textContent = '';
+  } else {
+    const pr = dir === 'H' ? r : r - 1, pc = dir === 'H' ? c - 1 : c;
+    if (pr >= 0 && pc >= 0 && gridData[pr][pc].active) {
+      gridData[pr][pc].user = '';
+      const pd = document.getElementById('c-' + pr + '-' + pc);
+      pd.classList.remove('correct', 'wrong');
+      pd.querySelector('.cell-letter').textContent = '';
+      selectCell(pr, pc, dir, false);
+    }
+  }
+}
+
+function resetGrid() {
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (gridData[r][c].active) {
+        gridData[r][c].user = '';
+        const el = document.getElementById('c-' + r + '-' + c);
+        el.classList.remove('correct', 'wrong');
+        el.querySelector('.cell-letter').textContent = '';
+      }
+    }
+  }
+}
+
+function checkGrid() {
+  let allFilled = true, allCorrect = true;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = gridData[r][c];
+      if (!cell.active) continue;
+      const el = document.getElementById('c-' + r + '-' + c);
+      el.classList.remove('correct', 'wrong');
+      if (!cell.user) { allFilled = false; allCorrect = false; }
+      else if (cell.user === cell.char) { el.classList.add('correct'); }
+      else { el.classList.add('wrong'); allCorrect = false; }
+    }
+  }
+  if (allFilled && allCorrect) {
+    document.getElementById('win-modal').style.display = 'flex';
+  }
+}
+
+function closeWinAndNew() {
+  document.getElementById('win-modal').style.display = 'none';
+  newGame();
+}
+
+document.querySelectorAll('.key').forEach(btn => {
+  btn.onclick = () => {
+    const k = btn.dataset.k;
+    if (k === 'DEL') deleteLetter();
+    else if (k === 'DIR') handleCellClick(selected.r, selected.c);
+    else inputLetter(k);
+  };
+});
+
+document.addEventListener('keydown', e => {
+  if (document.getElementById('win-modal').style.display === 'flex') return;
+  const k = e.key.toUpperCase();
+  if (/^[A-Z]$/.test(k)) inputLetter(k);
+  else if (e.key === 'Backspace' || e.key === 'Delete') deleteLetter();
+  else if (e.key === 'ArrowRight') selectCell(selected.r, Math.min(SIZE - 1, selected.c + 1), 'H', true);
+  else if (e.key === 'ArrowLeft') selectCell(selected.r, Math.max(0, selected.c - 1), 'H', true);
+else if (e.key === 'ArrowDown') selectCell(Math.min(SIZE - 1, selected.r + 1), selected.c, 'V', true);
+else if (e.key === 'ArrowUp') selectCell(Math.max(0, selected.r - 1), selected.c, 'V', true);
+});
+newGame();
+  </script>
+</body>
+</html>
